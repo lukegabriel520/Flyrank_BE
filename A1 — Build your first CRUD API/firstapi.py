@@ -1,7 +1,11 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-app = FastAPI()
+app = FastAPI(
+    title="Task API",
+    description="In-memory CRUD API for managing to-do tasks.",
+    version="1.0",
+)
 
 tasks = [
     {"id": 1, "title": "Learn FastAPI", "done": False},

@@ -17,7 +17,7 @@ def find_task(task_id: int):
             return task
     return None
 
-@app.get("/")
+@app.get("/", summary="API info")
 def root():
     return {
         "name": "Task API", 
@@ -25,15 +25,15 @@ def root():
         "endpoints": ["/tasks"], 
     }
 
-@app.get("/health")
+@app.get("/health", summary="Health check")
 def health():
     return {"status": "ok"}
 
-@app.get("/tasks")
+@app.get("/tasks", summary="List tasks")
 def list_tasks():
     return tasks
 
-@app.get("/tasks/{task_id}")
+@app.get("/tasks/{task_id}", summary="Get one task")
 def get_task(task_id: int):
     for task in tasks:
         if task["id"] == task_id:
@@ -45,7 +45,7 @@ def get_task(task_id: int):
         }
     )
 
-@app.post("/tasks")
+@app.post("/tasks", summary="Create task")
 async def create_task(request: Request):
     global next_id
     try: 
@@ -73,7 +73,7 @@ async def create_task(request: Request):
         content=task,
     )
 
-@app.put("/tasks/{task_id}")
+@app.put("/tasks/{task_id}", summary="Update task")
 async def update_task(task_id: int, request: Request):
     task = find_task(task_id)
     if task is None:
@@ -127,7 +127,7 @@ async def update_task(task_id: int, request: Request):
 
     return task
 
-@app.delete("/tasks/{task_id}")
+@app.delete("/tasks/{task_id}", summary="Delete task")
 def delete_task(task_id: int):
     task = find_task(task_id)
     if task is None:

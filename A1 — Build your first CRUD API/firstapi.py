@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 app = FastAPI()
@@ -8,6 +8,8 @@ tasks = [
     {"id": 2, "title": "Build Task API", "done": False},
     {"id": 3, "title": "Push to GitHub", "done": True},
 ]
+
+next_id = 4
 
 @app.get("/")
 def root():
@@ -35,4 +37,32 @@ def get_task(task_id: int):
         content={
             "error": f"Task {task_id} not found",
         }
+    )
+
+@app.post("/tasks")
+async def create_task(request: Request):
+    global next_id
+    try: 
+        body = await request.json()
+    except Exception as e:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "Request body must be a valid JSON"},
+        )
+
+    title = body.get("title") if isinstance(body, dict) else None
+    if title is None or not isinstance(title, str) or title.strip() == "":
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "title is required and must be a non-empty string"},
+        )
+
+    task = {"id": next_id, "title": title.strip(), "done": False}
+    next_id += 1
+    tasks.append(task) 
+    return JSONResponse(
+        status_code=201,
+        content=task,
     )

@@ -2,7 +2,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from supabase import create_client, Client
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 class AuthBody(BaseModel):
@@ -25,6 +25,27 @@ app = FastAPI(title="Auth API", version="1.0")
 @app.get("/")
 def root():
     return {"message": "Server running and connected to Supabase"}
+
+@app.get("/public/info")
+def public_info():
+    return {"message": "Welcome stranger! This info is public."}
+
+@app.get("/protected/profile")
+def protected_profile(request: Request):
+    auth = request.headers.get("Authorization")
+    if not auth or not auth.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail={"error": "Access token required"},
+        )
+    token = auth.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail={"error": "Access token required"},
+        )
+    # Stage 2: do NOT call get_user yet
+    return {"message": "Token was presented (not verified yet)"}
 
 @app.post("/auth/signup", status_code=201)
 def signup(body: AuthBody):

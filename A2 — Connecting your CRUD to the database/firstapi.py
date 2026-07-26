@@ -4,7 +4,7 @@ import sqlite3
 
 app = FastAPI(
     title="Task API",
-    description="In-memory CRUD API for managing to-do tasks.",
+    description="SQLite-backed CRUD API for managing to-do tasks.",
     version="1.0",
 )
 
@@ -48,20 +48,6 @@ def init_db():
 
 init_db()
 
-tasks = [
-    {"id": 1, "title": "Learn FastAPI", "done": False},
-    {"id": 2, "title": "Build Task API", "done": False},
-    {"id": 3, "title": "Push to GitHub", "done": True},
-]
-
-next_id = 4
-
-def find_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
-            return task
-    return None
-
 @app.get("/", summary="API info")
 def root():
     return {
@@ -98,7 +84,6 @@ def get_task(task_id: int):
 
 @app.post("/tasks", summary="Create task")
 async def create_task(request: Request):
-    global next_id
     try: 
         body = await request.json()
     except Exception as e:
@@ -138,66 +123,85 @@ async def create_task(request: Request):
 
 @app.put("/tasks/{task_id}", summary="Update task")
 async def update_task(task_id: int, request: Request):
-    task = find_task(task_id)
-    if task is None:
+    conn = get_db()
+    row = conn.execute(
+        "SELECT * FROM tasks WHERE id = ?",
+        (task_id,),
+    ).fetchone()
+
+    if row is None:
+        conn.close()
         return JSONResponse(
             status_code=404,
-            content={
-                "error": f"Task {task_id} not found"},
+            content={"error": f"Task {task_id} not found"},
         )
 
     try:
         body = await request.json()
     except Exception as e:
+        conn.close()
         return JSONResponse(
             status_code=400,
-            content={
-                "error": "Request body must be a valid JSON"},
+            content={"error": "Request body must be a valid JSON"},
         )
 
     if not isinstance(body, dict) or len(body) == 0:
+        conn.close()
         return JSONResponse(
             status_code=400,
-            content={
-                "error": "Request body must include title and/or done"},
+            content={"error": "Request body must include title and/or done"},
         )
 
     if "title" not in body and "done" not in body:
+        conn.close()
         return JSONResponse(
             status_code=400,
-            content={
-                "error": "Request body must include title and/or done"},
+            content={"error": "Request body must include title and/or done"},
         )
 
+    title = row["title"]
+    done = bool(row["done"])
+
     if "title" in body:
-        title = body["title"]
-        if title is None or not isinstance(title, str) or title.strip() == "":
+        new_title = body["title"]
+        if new_title is None or not isinstance(new_title, str) or new_title.strip() == "":
+            conn.close()
             return JSONResponse(
                 status_code=400,
-                content={
-                    "error": "title must be a non-empty string"},
+                content={"error": "title must be a non-empty string"},
             )
-        task["title"] = title.strip()
-    
+        title = new_title.strip()
+
     if "done" in body:
-        done = body["done"]
-        if not isinstance(done, bool):
+        new_done = body["done"]
+        if not isinstance(new_done, bool):
+            conn.close()
             return JSONResponse(
                 status_code=400,
                 content={"error": "done must be a boolean"},
             )
-        task["done"] = done
+        done = new_done
 
-    return task
+    conn.execute(
+        "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+        (title, 1 if done else 0, task_id),
+    )
+    conn.commit()
+    conn.close()
+
+    return {"id": task_id, "title": title, "done": done}
 
 @app.delete("/tasks/{task_id}", summary="Delete task")
 def delete_task(task_id: int):
-    task = find_task(task_id)
-    if task is None:
+    conn = get_db()
+    cursor = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()
+
+    if cursor.rowcount == 0:
         return JSONResponse(
             status_code=404,
             content={
                 "error": f"Task {task_id} not found"},
         )
-    tasks.remove(task)
     return Response(status_code=204)

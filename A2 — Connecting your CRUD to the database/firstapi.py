@@ -116,9 +116,21 @@ async def create_task(request: Request):
                 "error": "title is required and must be a non-empty string"},
         )
 
-    task = {"id": next_id, "title": title.strip(), "done": False}
-    next_id += 1
-    tasks.append(task) 
+    conn = get_db()
+    cursor = conn.execute(
+        "INSERT INTO tasks (title, done) VALUES (?, ?)",
+        (title.strip(), 0),
+    )
+    conn.commit()
+    new_id = cursor.lastrowid
+    conn.close()
+
+    task = {
+        "id": new_id,
+        "title": title.strip(),
+        "done": False,
+    }
+
     return JSONResponse(
         status_code=201,
         content=task,

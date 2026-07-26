@@ -44,8 +44,27 @@ def protected_profile(request: Request):
             status_code=401,
             detail={"error": "Access token required"},
         )
-    # Stage 2: do NOT call get_user yet
-    return {"message": "Token was presented (not verified yet)"}
+
+    try:
+        res = supabase.auth.get_user(token)
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail={"error": "Invalid or expired token"},
+        )
+
+    user = res.user
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail={"error": "Invalid or expired token"},
+        )
+
+    return {
+        "id": user.id,
+        "email": user.email,
+        "created_at": user.created_at,
+    }
 
 @app.post("/auth/signup", status_code=201)
 def signup(body: AuthBody):

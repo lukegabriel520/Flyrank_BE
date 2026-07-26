@@ -1,13 +1,14 @@
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI
-from supabase import create_client, Client
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
+from supabase import Client, create_client
+
 
 class AuthBody(BaseModel):
     email: str | None = None
     password: str | None = None
+
 
 load_dotenv()
 
@@ -22,16 +23,7 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 app = FastAPI(title="Auth API", version="1.0")
 
 
-@app.get("/")
-def root():
-    return {"message": "Server running and connected to Supabase"}
-
-@app.get("/public/info")
-def public_info():
-    return {"message": "Welcome stranger! This info is public."}
-
-@app.get("/protected/profile")
-def protected_profile(request: Request):
+def get_current_user(request: Request):
     auth = request.headers.get("Authorization")
     if not auth or not auth.startswith("Bearer "):
         raise HTTPException(
@@ -44,7 +36,6 @@ def protected_profile(request: Request):
             status_code=401,
             detail={"error": "Access token required"},
         )
-
     try:
         res = supabase.auth.get_user(token)
     except Exception:
@@ -52,19 +43,37 @@ def protected_profile(request: Request):
             status_code=401,
             detail={"error": "Invalid or expired token"},
         )
-
-    user = res.user
-    if user is None:
+    if res.user is None:
         raise HTTPException(
             status_code=401,
             detail={"error": "Invalid or expired token"},
         )
+    return res.user
 
+
+@app.get("/")
+def root():
+    return {"message": "Server running and connected to Supabase"}
+
+
+@app.get("/public/info")
+def public_info():
+    return {"message": "Welcome stranger! This info is public."}
+
+
+@app.get("/protected/profile")
+def protected_profile(user=Depends(get_current_user)):
     return {
         "id": user.id,
         "email": user.email,
         "created_at": user.created_at,
     }
+
+
+@app.get("/protected/dashboard")
+def protected_dashboard(user=Depends(get_current_user)):
+    return {"message": f"Welcome {user.email}", "user_id": user.id}
+
 
 @app.post("/auth/signup", status_code=201)
 def signup(body: AuthBody):
@@ -74,6 +83,7 @@ def signup(body: AuthBody):
     if res.user is None:
         raise HTTPException(status_code=400, detail={"error": "Signup failed"})
     return res.user
+
 
 @app.post("/auth/login")
 def login(body: AuthBody):
@@ -95,3 +105,9 @@ def login(body: AuthBody):
         "access_token": res.session.access_token,
         "refresh_token": res.session.refresh_token,
     }
+
+
+@app.post("/auth/logout", status_code=204)
+def logout(user=Depends(get_current_user)):
+    supabase.auth.sign_out()
+    return Response(status_code=204)

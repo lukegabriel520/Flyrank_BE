@@ -15,6 +15,13 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def row_to_task(row):
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "done": bool(row["done"]),
+    }
+
 def init_db():
     conn = get_db()
     conn.execute(
@@ -69,19 +76,25 @@ def health():
 
 @app.get("/tasks", summary="List tasks")
 def list_tasks():
-    return tasks
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM tasks").fetchall()
+    conn.close()
+    return [row_to_task(row) for row in rows]
 
 @app.get("/tasks/{task_id}", summary="Get one task")
 def get_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
-                return task
-    return JSONResponse(
-        status_code=404,
-        content={
-            "error": f"Task {task_id} not found",
-        }
-    )
+    conn = get_db()
+    row = conn.execute(
+        "SELECT * FROM tasks WHERE id = ?",
+        (task_id,),
+    ).fetchone()
+    conn.close()
+    if row is None:
+        return JSONResponse(
+            status_code=404,
+            content={"error": f"Task {task_id} not found"},
+        )
+    return row_to_task(row)
 
 @app.post("/tasks", summary="Create task")
 async def create_task(request: Request):

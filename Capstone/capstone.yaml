@@ -1,0 +1,4 @@
+run: "docker compose up -d --build"
+seed: "docker compose exec api python -m scripts.seed"
+test: "docker compose exec -e INTEGRATION_DATABASE_URL=postgresql+asyncpg://tugma:tugma@db:5432/tugma api pytest -q"
+base_url: "http://localhost:8000"
